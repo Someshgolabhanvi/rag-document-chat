@@ -2,12 +2,15 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { pool } from "./db";
+import { authRouter } from "./routes-auth";
 
 const app = express();
 
 app.use(cors({ origin: process.env.WEB_ORIGIN, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
+
+app.use("/auth", authRouter);
 
 app.get("/health", async (_req, res) => {
   try {
