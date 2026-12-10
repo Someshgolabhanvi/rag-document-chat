@@ -5,6 +5,8 @@ import path from "node:path";
 import { fileTypeFromBuffer } from "file-type";
 import { pool } from "./db";
 import { requireAuth } from "./auth";
+import { z } from "zod";
+import { ingest } from "./ingest";
 
 export const documentsRouter = Router();
 
@@ -59,7 +61,9 @@ documentsRouter.post("/", requireAuth, receiveFile, async (req, res) => {
        RETURNING id, name, version, status, is_active, created_at`,
       [req.userId, name]
     );
-    res.status(202).json(r.rows[0]);
+    const doc = r.rows[0];
+    void ingest(doc.id, req.userId!, name, file.buffer);
+    res.status(202).json(doc);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Could not save document" });
@@ -78,5 +82,27 @@ documentsRouter.get("/", requireAuth, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Could not list documents" });
+  }
+});
+
+documentsRouter.delete("/:id", requireAuth, async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.id);
+  if (!id.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    const r = await pool.query(
+      "DELETE FROM documents WHERE id = $1 AND user_id = $2 RETURNING id",
+      [id.data, req.userId]
+    );
+    if (!r.rows[0]) {
+      res.status(404).json({ error: "Document not found" });
+      return;
+    }
+    res.json({ deleted: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Could not delete document" });
   }
 });

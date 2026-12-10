@@ -23,5 +23,13 @@ app.get("/health", async (_req, res) => {
   }
 });
 
+await pool
+  .query(
+    `UPDATE documents SET status = 'failed',
+     error = 'Interrupted by a server restart. Please upload again.'
+     WHERE status = 'processing'`
+  )
+  .catch(console.error);
+
 const port = Number(process.env.PORT ?? 4000);
 app.listen(port, () => console.log(`API listening on :${port}`));
