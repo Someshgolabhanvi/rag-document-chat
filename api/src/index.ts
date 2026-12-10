@@ -1,0 +1,22 @@
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import { pool } from "./db";
+
+const app = express();
+
+app.use(cors({ origin: process.env.WEB_ORIGIN, credentials: true }));
+app.use(express.json({ limit: "1mb" }));
+app.use(cookieParser());
+
+app.get("/health", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.json({ ok: true, db: "up" });
+  } catch {
+    res.status(500).json({ ok: false, db: "down" });
+  }
+});
+
+const port = Number(process.env.PORT ?? 4000);
+app.listen(port, () => console.log(`API listening on :${port}`));
