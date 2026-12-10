@@ -3,6 +3,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import { pool } from "./db";
 import { authRouter } from "./routes-auth";
+import { documentsRouter } from "./routes-documents";
 
 const app = express();
 
@@ -11,6 +12,7 @@ app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 
 app.use("/auth", authRouter);
+app.use("/documents", documentsRouter);
 
 app.get("/health", async (_req, res) => {
   try {
