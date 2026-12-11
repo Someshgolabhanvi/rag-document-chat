@@ -14,10 +14,20 @@ export type Doc = {
   created_at: string;
 };
 
-const badge: Record<Doc["status"], string> = {
-  processing: "bg-yellow-100 text-yellow-800",
-  ready: "bg-green-100 text-green-800",
-  failed: "bg-red-100 text-red-800",
+const statusLabel: Record<Doc["status"], string> = {
+  processing: "Processing",
+  ready: "Ready",
+  failed: "Failed",
+};
+const statusStyle: Record<Doc["status"], string> = {
+  processing: "bg-warn-soft text-warn",
+  ready: "bg-ok-soft text-ok",
+  failed: "bg-bad-soft text-bad",
+};
+const statusDot: Record<Doc["status"], string> = {
+  processing: "bg-warn animate-pulse",
+  ready: "bg-ok",
+  failed: "bg-bad",
 };
 
 export default function DocumentPanel({ onChange }: { onChange?: () => void }) {
@@ -98,7 +108,7 @@ export default function DocumentPanel({ onChange }: { onChange?: () => void }) {
   }
 
   return (
-    <section className="flex h-full flex-col gap-3">
+    <section className="flex h-full flex-col gap-4">
       <div>
         <input
           ref={fileRef}
@@ -107,53 +117,61 @@ export default function DocumentPanel({ onChange }: { onChange?: () => void }) {
           onChange={onPick}
           className="hidden"
         />
+        <h2 className="font-serif text-lg">Documents</h2>
         <button
           onClick={() => fileRef.current?.click()}
           disabled={uploading}
-          className="w-full rounded bg-blue-600 p-2 text-white disabled:opacity-50"
+          className="mt-3 w-full rounded-md bg-ink px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-ink/90 disabled:opacity-50"
         >
-          {uploading ? "Uploading..." : "Upload PDF"}
+          {uploading ? "Uploading..." : "Upload a PDF"}
         </button>
-        <p className="mt-1 text-xs text-gray-500">
-          PDF only, up to 20 MB. Scanned PDFs are not supported.
+        <p className="mt-2 text-xs text-muted">
+          Up to 20 MB. Scanned PDFs without selectable text can't be read.
         </p>
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="rounded-md bg-bad-soft px-3 py-2 text-sm text-bad">
+          {error}
+        </p>
+      )}
 
-      <ul className="flex-1 space-y-2 overflow-y-auto">
+      <ul className="flex-1 divide-y divide-rule overflow-y-auto border-t border-rule">
         {docs.length === 0 && (
-          <li className="text-sm text-gray-500">No documents yet.</li>
+          <li className="py-4 text-sm text-muted">
+            Nothing here yet. Upload a PDF to get started.
+          </li>
         )}
         {docs.map((d) => (
-          <li key={d.id} className="rounded border border-gray-200 bg-white p-3">
-            <div className="flex items-start justify-between gap-2">
+          <li key={d.id} className="py-3">
+            <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-gray-900" title={d.name}>
+                <p className="truncate text-sm font-medium" title={d.name}>
                   {d.name}
                 </p>
-                <p className="text-xs text-gray-500">
-                  v{d.version}
-                  {d.status === "ready" && !d.is_active && " · replaced by a newer version"}
-                </p>
+                <p className="mt-0.5 text-xs text-muted">Version {d.version}</p>
               </div>
-              <span className={`shrink-0 rounded px-2 py-0.5 text-xs ${badge[d.status]}`}>
-                {d.status}
+              <span
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${statusStyle[d.status]}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${statusDot[d.status]}`} />
+                {statusLabel[d.status]}
               </span>
             </div>
             {d.status === "failed" && d.error && (
-              <p className="mt-1 text-xs text-red-600">{d.error}</p>
+              <p className="mt-2 text-xs text-bad">{d.error}</p>
             )}
             <button
               onClick={() => setDialog({ kind: "delete", doc: d })}
-              className="mt-2 text-xs text-red-600 hover:underline"
+                className="mt-1 -ml-2 px-2 py-2.5 text-xs text-muted underline-offset-4 hover:text-bad hover:underline"
             >
               Delete
             </button>
           </li>
         ))}
       </ul>
-            {dialog?.kind === "replace" && (
+
+      {dialog?.kind === "replace" && (
         <ConfirmDialog
           title="Replace existing document?"
           message={`You already have "${dialog.file.name}" (version ${dialog.existing.version}). Uploading creates a new version and permanently replaces the old one. Answers will come only from the new version.`}
