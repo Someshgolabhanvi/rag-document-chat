@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import DocumentPanel from "@/components/DocumentPanel";
 
 export default function Home() {
   const router = useRouter();
@@ -22,11 +23,24 @@ export default function Home() {
   if (!email) return <p className="p-6 text-gray-600">Loading...</p>;
 
   return (
-    <main className="p-6">
-      <p className="text-gray-900">Logged in as {email}</p>
-      <button onClick={logout} className="mt-4 rounded border px-3 py-1">
-        Log out
-      </button>
-    </main>
+    <div className="flex h-screen flex-col bg-gray-50">
+      <header className="flex items-center justify-between border-b bg-white px-4 py-2">
+        <h1 className="font-semibold text-gray-900">Chat with your documents</h1>
+        <div className="flex items-center gap-3 text-sm text-gray-600">
+          <span>{email}</span>
+          <button onClick={logout} className="rounded border px-2 py-1">
+            Log out
+          </button>
+        </div>
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <aside className="w-80 shrink-0 border-r bg-gray-50 p-4">
+          <DocumentPanel />
+        </aside>
+        <main className="flex flex-1 items-center justify-center text-gray-500">
+          Chat goes here (next step)
+        </main>
+      </div>
+    </div>
   );
 }
