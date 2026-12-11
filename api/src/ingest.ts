@@ -68,17 +68,29 @@ export async function ingest(
       }
 
       // Older versions of the same file: delete their chunks and deactivate
-      await client.query(
-        `DELETE FROM chunks WHERE user_id = $1 AND document_id IN (
-           SELECT id FROM documents
-           WHERE user_id = $1 AND name = $2 AND version < $3)`,
-        [userId, name, version]
-      );
-      await client.query(
-        `UPDATE documents SET is_active = false
+            // Older versions of the same file: remove them completely
+      const old = await client.query(
+        `SELECT id FROM documents
          WHERE user_id = $1 AND name = $2 AND version < $3`,
         [userId, name, version]
       );
+      const oldIds: string[] = old.rows.map((r) => r.id);
+      for (const oid of oldIds) {
+        // chat answers that quoted the old version
+        await client.query(
+          `DELETE FROM messages
+           WHERE user_id = $1 AND role = 'assistant'
+             AND sources @> jsonb_build_array(jsonb_build_object('documentId', $2::text))`,
+          [userId, oid]
+        );
+      }
+      if (oldIds.length > 0) {
+        // cascades to the old chunks and embeddings
+        await client.query(
+          `DELETE FROM documents WHERE user_id = $1 AND id = ANY($2::uuid[])`,
+          [userId, oldIds]
+        );
+      }
       await client.query(
         `UPDATE documents SET is_active = true, status = 'ready', error = NULL
          WHERE id = $1 AND user_id = $2`,
