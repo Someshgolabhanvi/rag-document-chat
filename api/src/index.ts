@@ -4,15 +4,29 @@ import cookieParser from "cookie-parser";
 import { pool } from "./db";
 import { authRouter } from "./routes-auth";
 import { documentsRouter } from "./routes-documents";
+import { rateLimit } from "express-rate-limit";
+import { chatRouter } from "./routes-chat";
 
 const app = express();
 
 app.use(cors({ origin: process.env.WEB_ORIGIN, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
+const limiter = (max: number, windowMin: number) =>
+  rateLimit({
+    windowMs: windowMin * 60 * 1000,
+    limit: max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many requests. Please slow down." },
+  });
+
+app.use("/auth/login", limiter(10, 15));
+app.use("/auth/signup", limiter(10, 60));
 
 app.use("/auth", authRouter);
 app.use("/documents", documentsRouter);
+app.use("/chat", limiter(20, 1), chatRouter);
 
 app.get("/health", async (_req, res) => {
   try {

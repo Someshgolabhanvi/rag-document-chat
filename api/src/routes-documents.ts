@@ -100,6 +100,12 @@ documentsRouter.delete("/:id", requireAuth, async (req, res) => {
       res.status(404).json({ error: "Document not found" });
       return;
     }
+    await pool.query(
+      `DELETE FROM messages
+       WHERE user_id = $1 AND role = 'assistant'
+         AND sources @> jsonb_build_array(jsonb_build_object('documentId', $2::text))`,
+      [req.userId, id.data]
+    );
     res.json({ deleted: true });
   } catch (err) {
     console.error(err);

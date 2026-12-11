@@ -81,3 +81,28 @@ authRouter.get("/me", requireAuth, async (req, res) => {
   }
   res.json(r.rows[0]);
 });
+
+authRouter.delete("/account", requireAuth, async (req, res) => {
+  const pw = z.object({ password: z.string().min(1).max(100) }).safeParse(req.body);
+  if (!pw.success) {
+    res.status(400).json({ error: "Password is required to delete your account" });
+    return;
+  }
+  try {
+    const r = await pool.query("SELECT password_hash FROM users WHERE id = $1", [
+      req.userId,
+    ]);
+    const ok = r.rows[0] && (await bcrypt.compare(pw.data.password, r.rows[0].password_hash));
+    if (!ok) {
+      res.status(401).json({ error: "Wrong password" });
+      return;
+    }
+    // Cascades to documents, chunks, conversations, messages
+    await pool.query("DELETE FROM users WHERE id = $1", [req.userId]);
+    clearSessionCookie(res);
+    res.json({ deleted: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Could not delete account" });
+  }
+});
