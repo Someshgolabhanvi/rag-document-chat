@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import ConfirmDialog from "./ConfirmDialog";
 
 export type Doc = {
   id: string;
@@ -24,6 +25,12 @@ export default function DocumentPanel({ onChange }: { onChange?: () => void }) {
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [dialog, setDialog] = useState<
+    | { kind: "replace"; file: File; existing: Doc }
+    | { kind: "delete"; doc: Doc }
+    | null
+  >(null);
+
 
   const load = useCallback(async () => {
     try {
@@ -52,22 +59,8 @@ export default function DocumentPanel({ onChange }: { onChange?: () => void }) {
     wasProcessing.current = anyProcessing;
   }, [anyProcessing, onChange]);
 
-  async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  async function upload(file: File) {
     setError("");
-
-    const existing = docs.find((d) => d.name === file.name && d.is_active);
-    if (
-      existing &&
-      !confirm(
-        `You already have "${file.name}" (version ${existing.version}).\n\nUploading creates a new version and REPLACES the old one. Answers will come only from the new version.\n\nContinue?`
-      )
-    ) {
-      return;
-    }
-
     setUploading(true);
     try {
       const form = new FormData();
@@ -81,8 +74,19 @@ export default function DocumentPanel({ onChange }: { onChange?: () => void }) {
     }
   }
 
-  async function remove(d: Doc) {
-    if (!confirm(`Delete "${d.name}" (v${d.version})? This permanently removes its text and any answers that cited it.`)) return;
+  function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const existing = docs.find((d) => d.name === file.name && d.is_active);
+    if (existing) {
+      setDialog({ kind: "replace", file, existing });
+    } else {
+      void upload(file);
+    }
+  }
+
+   async function remove(d: Doc) {
     setError("");
     try {
       await api(`/documents/${d.id}`, { method: "DELETE" });
@@ -141,7 +145,7 @@ export default function DocumentPanel({ onChange }: { onChange?: () => void }) {
               <p className="mt-1 text-xs text-red-600">{d.error}</p>
             )}
             <button
-              onClick={() => remove(d)}
+              onClick={() => setDialog({ kind: "delete", doc: d })}
               className="mt-2 text-xs text-red-600 hover:underline"
             >
               Delete
@@ -149,6 +153,33 @@ export default function DocumentPanel({ onChange }: { onChange?: () => void }) {
           </li>
         ))}
       </ul>
+            {dialog?.kind === "replace" && (
+        <ConfirmDialog
+          title="Replace existing document?"
+          message={`You already have "${dialog.file.name}" (version ${dialog.existing.version}). Uploading creates a new version and permanently replaces the old one. Answers will come only from the new version.`}
+          confirmLabel="Upload and replace"
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            const f = dialog.file;
+            setDialog(null);
+            void upload(f);
+          }}
+        />
+      )}
+      {dialog?.kind === "delete" && (
+        <ConfirmDialog
+          title="Delete this document?"
+          message={`"${dialog.doc.name}" (v${dialog.doc.version}) will be permanently removed, along with any answers that cited it. This cannot be undone.`}
+          confirmLabel="Delete"
+          danger
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            const d = dialog.doc;
+            setDialog(null);
+            void remove(d);
+          }}
+        />
+      )}
     </section>
   );
 }
