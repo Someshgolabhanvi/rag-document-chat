@@ -17,6 +17,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers,
     credentials: "include", // sends the login cookie
+    cache: "no-store",
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) {

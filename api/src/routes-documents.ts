@@ -7,6 +7,7 @@ import { pool } from "./db";
 import { requireAuth } from "./auth";
 import { z } from "zod";
 import { ingest } from "./ingest";
+import { deleteExchangesCiting } from "./chat-cleanup";
 
 export const documentsRouter = Router();
 
@@ -91,24 +92,41 @@ documentsRouter.delete("/:id", requireAuth, async (req, res) => {
     res.status(400).json({ error: "Invalid id" });
     return;
   }
+  const userId = req.userId!;
+  const client = await pool.connect();
   try {
-    const r = await pool.query(
+    await client.query("BEGIN");
+
+    // 1. Remove chat answers (and the questions behind them) that cited this document
+    await deleteExchangesCiting(client, userId, id.data);
+
+    // 2. Remove the document itself; this cascades to its chunks and embeddings
+    const r = await client.query(
       "DELETE FROM documents WHERE id = $1 AND user_id = $2 RETURNING id",
-      [id.data, req.userId]
+      [id.data, userId]
     );
     if (!r.rows[0]) {
+      await client.query("ROLLBACK");
       res.status(404).json({ error: "Document not found" });
       return;
     }
-    await pool.query(
-      `DELETE FROM messages
-       WHERE user_id = $1 AND role = 'assistant'
-         AND sources @> jsonb_build_array(jsonb_build_object('documentId', $2::text))`,
-      [req.userId, id.data]
+
+    // 3. If that was the last document, clear the chat too
+    const left = await client.query(
+      "SELECT 1 FROM documents WHERE user_id = $1 LIMIT 1",
+      [userId]
     );
+    if (left.rowCount === 0) {
+      await client.query("DELETE FROM messages WHERE user_id = $1", [userId]);
+    }
+
+    await client.query("COMMIT");
     res.json({ deleted: true });
   } catch (err) {
-    console.error(err);
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Delete failed:", err);
     res.status(500).json({ error: "Could not delete document" });
+  } finally {
+    client.release();
   }
 });

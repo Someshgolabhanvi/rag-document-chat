@@ -12,6 +12,11 @@ const app = express();
 app.use(cors({ origin: process.env.WEB_ORIGIN, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
+
+app.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
 const limiter = (max: number, windowMin: number) =>
   rateLimit({
     windowMs: windowMin * 60 * 1000,

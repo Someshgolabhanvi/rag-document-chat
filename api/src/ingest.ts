@@ -3,6 +3,7 @@ import { extractPages } from "./pdf-extract";
 import { layoutPages } from "./pdf-layout";
 import { chunkPages } from "./chunk";
 import { embedBatch } from "./embed";
+import { deleteExchangesCiting } from "./chat-cleanup";
 
 const MAX_CHUNKS = 3000;
 
@@ -54,15 +55,17 @@ export async function ingest(
       for (let i = 0; i < chunks.length; i += 200) {
         const slice = chunks.slice(i, i + 200);
         await client.query(
-          `INSERT INTO chunks (user_id, document_id, page, content, embedding)
-           SELECT $1::uuid, $2::uuid, t.page, t.content, t.emb::vector
-           FROM unnest($3::int[], $4::text[], $5::text[]) AS t(page, content, emb)`,
+          `INSERT INTO chunks (user_id, document_id, page, idx, content, embedding)
+           SELECT $1::uuid, $2::uuid, t.page, t.idx, t.content, t.emb::vector
+           FROM unnest($3::int[], $4::text[], $5::text[], $6::int[])
+                AS t(page, content, emb, idx)`,
           [
             userId,
             docId,
             slice.map((c) => c.page),
             slice.map((c) => c.content),
             vectors.slice(i, i + 200).map((vec) => `[${vec.join(",")}]`),
+            slice.map((_, j) => i + j),
           ]
         );
       }
@@ -77,12 +80,7 @@ export async function ingest(
       const oldIds: string[] = old.rows.map((r) => r.id);
       for (const oid of oldIds) {
         // chat answers that quoted the old version
-        await client.query(
-          `DELETE FROM messages
-           WHERE user_id = $1 AND role = 'assistant'
-             AND sources @> jsonb_build_array(jsonb_build_object('documentId', $2::text))`,
-          [userId, oid]
-        );
+        await deleteExchangesCiting(client, userId, oid);
       }
       if (oldIds.length > 0) {
         // cascades to the old chunks and embeddings

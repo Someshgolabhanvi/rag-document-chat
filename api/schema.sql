@@ -50,3 +50,5 @@ CREATE TABLE IF NOT EXISTS messages (
   sources jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS idx int NOT NULL DEFAULT 0;

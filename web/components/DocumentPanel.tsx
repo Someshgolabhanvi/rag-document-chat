@@ -42,9 +42,13 @@ export default function DocumentPanel({ onChange }: { onChange?: () => void }) {
   >(null);
 
 
+  const loadSeq = useRef(0);
+
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
-      setDocs(await api<Doc[]>("/documents"));
+      const list = await api<Doc[]>("/documents");
+      if (seq === loadSeq.current) setDocs(list);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load documents");
     }
@@ -96,13 +100,18 @@ export default function DocumentPanel({ onChange }: { onChange?: () => void }) {
     }
   }
 
-   async function remove(d: Doc) {
+    async function remove(d: Doc) {
     setError("");
     try {
+      console.log("Deleting", d.id);
       await api(`/documents/${d.id}`, { method: "DELETE" });
+      loadSeq.current++; // discard any list request still in flight
+      console.log("Delete OK, reloading list");
+      setDocs((cur) => cur.filter((x) => x.id !== d.id));
       await load();
       onChange?.();
     } catch (err) {
+      console.error("Delete failed", err);
       setError(err instanceof Error ? err.message : "Delete failed");
     }
   }

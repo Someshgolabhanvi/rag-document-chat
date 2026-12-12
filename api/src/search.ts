@@ -54,7 +54,7 @@ export async function searchChunks(
     [vec, userId, query, limit]
   );
 
-  return r.rows.map((x) => ({
+  const hits: Hit[] = r.rows.map((x) => ({
     id: x.id,
     documentId: x.document_id,
     docName: x.doc_name,
@@ -64,4 +64,38 @@ export async function searchChunks(
     keywordHit: x.keyword_hit,
     score: Number(x.score),
   }));
+
+  // Also include the opening chunk of each active document (newest 5):
+  // names, titles and parties usually live there and rank poorly in search.
+  const openers = await pool.query(
+    `SELECT * FROM (
+       SELECT DISTINCT ON (c.document_id)
+              c.id, c.document_id, d.name AS doc_name, c.page, c.content,
+              d.created_at
+       FROM chunks c JOIN documents d ON d.id = c.document_id
+       WHERE c.user_id = $1 AND d.user_id = $1
+         AND d.is_active AND d.status = 'ready'
+       ORDER BY c.document_id, c.idx
+     ) o
+     ORDER BY o.created_at DESC
+     LIMIT 5`,
+    [userId]
+  );
+
+  const seen = new Set(hits.map((h) => h.id));
+  for (const x of openers.rows) {
+    if (seen.has(x.id)) continue;
+    hits.push({
+      id: x.id,
+      documentId: x.document_id,
+      docName: x.doc_name,
+      page: x.page,
+      content: x.content,
+      sim: 0,
+      keywordHit: false,
+      score: 0,
+    });
+  }
+
+  return hits;
 }

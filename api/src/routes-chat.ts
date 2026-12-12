@@ -67,6 +67,14 @@ chatRouter.post("/", requireAuth, async (req, res) => {
     const hits = await searchChunks(userId, question);
     const best = hits.reduce((m, h) => Math.max(m, h.sim), 0);
     const anyKeyword = hits.some((h) => h.keywordHit);
+    console.log(
+      hits
+        .map(
+          (h) =>
+            `  p${h.page} sim ${h.sim.toFixed(2)} kw ${h.keywordHit}: ${h.content.slice(0, 70).replace(/\n/g, " ")}`
+        )
+        .join("\n")
+    );
 
     // Abstain gate: weak retrieval means no LLM call at all
     if (hits.length === 0 || (best < MIN_SIM && !anyKeyword)) {
@@ -95,6 +103,7 @@ chatRouter.post("/", requireAuth, async (req, res) => {
         ],
       });
       raw = completion.choices[0]?.message?.content ?? "";
+        console.log("llm raw:", raw.slice(0, 300));
     } catch (err) {
       console.error("LLM error:", err);
       res.status(502).json({ error: "The AI service is unavailable. Try again shortly." });
@@ -152,5 +161,15 @@ chatRouter.get("/history", requireAuth, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Could not load history" });
+  }
+});
+
+chatRouter.delete("/history", requireAuth, async (req, res) => {
+  try {
+    await pool.query("DELETE FROM messages WHERE user_id = $1", [req.userId]);
+    res.json({ cleared: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Could not clear chat" });
   }
 });
