@@ -11,6 +11,7 @@ import { chatRouter } from "./routes-chat";
 export const app = express();
 
 app.disable("x-powered-by");
+app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 0));
 app.use(cors({ origin: process.env.WEB_ORIGIN, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());

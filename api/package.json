@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
+  "engines": { "node": ">=20.6" },
   "scripts": {
     "dev": "tsx watch --env-file=../.env src/index.ts",
     "migrate": "tsx --env-file=../.env src/migrate.ts",
@@ -10,6 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --env-file=../.env src/tests/run.ts",
     "eval": "tsx --env-file=../.env src/tests/eval.ts",
+    "start": "tsx src/index.ts",
+    "migrate:prod": "tsx src/migrate.ts",
     "try-extract": "tsx src/try-extract.ts"
   },
   "keywords": [],
