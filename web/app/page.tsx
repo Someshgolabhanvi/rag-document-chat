@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import DocumentPanel from "@/components/DocumentPanel";
 import ChatPanel from "@/components/ChatPanel";
+import DeleteAccountDialog from "@/components/DeleteAccountDialog";
 
 type Tab = "docs" | "chat";
 
@@ -13,6 +14,7 @@ export default function Home() {
   const [email, setEmail] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("docs");
   const [reloadKey, setReloadKey] = useState(0);
+  const [deleting, setDeleting] = useState(false);
   const refreshChat = useCallback(() => setReloadKey((k) => k + 1), []);
 
   useEffect(() => {
@@ -23,7 +25,7 @@ export default function Home() {
 
   async function logout() {
     await api("/auth/logout", { method: "POST" });
-    router.replace("/login");
+    window.location.replace("/login");
   }
 
   if (!email) return <p className="p-6 text-muted">Loading...</p>;
@@ -48,22 +50,11 @@ export default function Home() {
         </div>
       </header>
 
-      {/* Tabs: phones only */}
       <div role="tablist" className="flex border-b border-rule bg-surface md:hidden">
-        <button
-          role="tab"
-          aria-selected={tab === "docs"}
-          onClick={() => setTab("docs")}
-          className={tabClass("docs")}
-        >
+        <button role="tab" aria-selected={tab === "docs"} onClick={() => setTab("docs")} className={tabClass("docs")}>
           Documents
         </button>
-        <button
-          role="tab"
-          aria-selected={tab === "chat"}
-          onClick={() => setTab("chat")}
-          className={tabClass("chat")}
-        >
+        <button role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")} className={tabClass("chat")}>
           Chat
         </button>
       </div>
@@ -71,19 +62,27 @@ export default function Home() {
       <div className="flex min-h-0 flex-1">
         <aside
           className={`${
-            tab === "docs" ? "block" : "hidden"
-          } w-full overflow-y-auto bg-surface p-4 md:block md:w-72 md:shrink-0 md:border-r md:border-rule md:p-5 lg:w-80`}
+            tab === "docs" ? "flex" : "hidden"
+          } w-full flex-col overflow-y-auto bg-surface p-4 md:flex md:w-72 md:shrink-0 md:border-r md:border-rule md:p-5 lg:w-80`}
         >
-          <DocumentPanel onChange={refreshChat}/>
-        </aside>
-          <main
-            className={`${
-              tab === "chat" ? "flex" : "hidden"
-            } min-w-0 flex-1 md:flex`}
+          <div className="min-h-0 flex-1">
+            <DocumentPanel onChange={refreshChat} />
+          </div>
+          <button
+            onClick={() => setDeleting(true)}
+            className="mt-4 self-start py-2 text-xs text-muted underline-offset-4 hover:text-bad hover:underline"
           >
-            <ChatPanel reloadKey={reloadKey} />
-          </main>
+            Delete my account
+          </button>
+        </aside>
+        <main
+          className={`${tab === "chat" ? "flex" : "hidden"} min-w-0 flex-1 md:flex`}
+        >
+          <ChatPanel reloadKey={reloadKey} />
+        </main>
       </div>
+
+      {deleting && <DeleteAccountDialog onCancel={() => setDeleting(false)} />}
     </div>
   );
 }

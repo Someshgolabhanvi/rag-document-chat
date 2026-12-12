@@ -1,4 +1,14 @@
+
 {
+  "name": "rag-document-chat",
+  "private": true,
+  "scripts": {
+    "setup": "npm --prefix api install && npm --prefix web install && npm --prefix api run migrate",
+    "dev": "npx --yes concurrently@9 -n api,web -c blue,green \"npm --prefix api run dev\" \"npm --prefix web run dev\"",
+    "start": "npm run setup && npm run dev",
+    "test": "npm --prefix api test",
+    "eval": "npm --prefix api run eval"
+  },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2"
   }
