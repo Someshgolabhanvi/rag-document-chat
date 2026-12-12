@@ -15,7 +15,7 @@ Documents: a 2-page handbook, a table-based rate card, a vendor contract (all ge
 | 5 | What are the working hours? | contains "9:30" | 9:30 am to 6:00 pm, Monday to Friday | yes |
 | 6 | What does the Team plan cost per month? | contains "49" | $49 per month | yes |
 | 7 | How many seats does the Business plan include? | contains "50" | The Business plan includes 50 seats. | yes |
-| 8 | Is there a discount for annual billing? | contains "20" | Yes, there is a 20 percent discount for annual billing. | yes |
+| 8 | Is there a discount for annual billing? | contains "20" | Yes, annual billing provides a 20 percent discount. | yes |
 | 9 | Who is the vendor in the contract? | contains "Northwind" | Northwind Traders | yes |
 | 10 | How long is the contract term? | contains "24" | 24 months | yes |
 | 11 | What interest applies to late payments? | contains "1.5" | 1.5 percent interest per month | yes |
