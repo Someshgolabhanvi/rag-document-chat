@@ -17,9 +17,19 @@ Stack: TypeScript only. Express API in /api, Next.js + Tailwind in /web, Postgre
 ## Deletion
 - Deleting must be real. Cascade through foreign keys, remove chat exchanges that cite the document, and run it in one transaction.
 - Any change to delete, replace or account-deletion code must keep the "leaves nothing behind" test passing.
+- Do not call a delete done because the API returned 200. Check the database.
 
-## Hygiene
-- No secrets in the repo. Use .env (gitignored) and keep .env.example current.
-- The LLM model name comes from LLM_MODEL, never hard-coded.
-- Never console.log document text or chat content.
-- After any change run `npm run typecheck` (api and web) and `npm test`. Do not call a task done on a 200 response alone: check the database.
+## Third parties
+- Embeddings are only called from api/src/embed.ts. The answer model is only called from api/src/routes-chat.ts.
+- The model name comes from LLM_MODEL, never hard-coded.
+- Never console.log document text, chat content or secrets.
+
+## Changing files safely
+- Never replace a config file you did not write (next.config.ts, tsconfig, package.json). Read it first and merge the change.
+- Every package a file imports must be declared in that app's package.json. Verify with a fresh clone and `npm start`.
+- Check assumptions against the real files (package.json, logs, responses) before giving fixes. Do not guess a tool's setup from memory.
+
+## Hosting
+- The free API instance has 512 MB. Production runs the esbuild bundle with plain node (`npm run bundle`, `npm run start:prod`), not tsx.
+- Measure memory before choosing a fix.
+
